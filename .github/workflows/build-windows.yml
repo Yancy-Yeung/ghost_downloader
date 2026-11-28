@@ -1,0 +1,197 @@
+name: Build Windows Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (empty = UTC+8 年月日时分, e.g. 2026.11.28.1600)'
+        required: false
+        default: ''
+        type: string
+      create_release:
+        description: 'Create Release'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      mark_prerelease:
+        description: 'Mark Release as Prerelease'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      package_installer:
+        description: 'Package Installer (Windows)'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-windows-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ARCHITECTURE: x86_64
+  MSVC_ARCH: x64
+  INSTALLER_ARCH: 'x64compatible and not arm64'
+  APP_DIST: dist/Ghost-Downloader-3.dist
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          $version = "$env:INPUT_VERSION".Trim()
+          if (-not $version) {
+            $version = '{0:yyyy.MM.dd.HHmm}' -f (Get-Date).ToUniversalTime().AddHours(8)
+          }
+          if ($version -notmatch '^\d+(\.\d+){1,3}$') {
+            Write-Output "::error::Invalid version '$version', expected n[.n[.n]]"
+            exit 1
+          }
+          Write-Output "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Output "VERSION=$version" >> $env:GITHUB_ENV
+          Write-Output "Building Ghost Downloader $version"
+
+      - name: Bake version into app
+        shell: pwsh
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $path = Join-Path $env:GITHUB_WORKSPACE 'app/config/constants.py'
+          $content = Get-Content -Raw -LiteralPath $path
+          [System.IO.File]::WriteAllText($path, ($content -replace '(?m)^VERSION = [^\r\n]*', ('VERSION = "' + $env:NEW_VERSION + '"')), (New-Object System.Text.UTF8Encoding($false)))
+          Select-String -LiteralPath $path -Pattern '^VERSION = '
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          uv python install 3.13
+          uv sync
+
+      - name: Build with Nuitka
+        shell: pwsh
+        run: uv run --no-sync scripts/deploy.py
+
+      - name: Build updater
+        shell: pwsh
+        run: |
+          cmake -B build-updater -A ${{ env.MSVC_ARCH }} tools/updater
+          cmake --build build-updater --config Release
+          Copy-Item build-updater/Release/updater.exe ${{ env.APP_DIST }}/
+
+      - name: Build ghd
+        shell: pwsh
+        run: |
+          cmake -B build-ghd -A ${{ env.MSVC_ARCH }} tools/ghd
+          cmake --build build-ghd --config Release
+          New-Item -ItemType Directory -Force ${{ env.APP_DIST }}/bin
+          Copy-Item build-ghd/Release/ghd.exe ${{ env.APP_DIST }}/bin/
+
+      - name: Download HDiffPatch
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://github.com/sisong/HDiffPatch/releases/download/v5.1.3/hdiffpatch_v5.1.3_bin_windows64.zip' -OutFile hdiffpatch.zip
+          Expand-Archive hdiffpatch.zip -DestinationPath hdiffpatch
+          Copy-Item hdiffpatch/windows64/hpatchz.exe ${{ env.APP_DIST }}/
+
+      - name: Prepare Inno Setup script
+        if: ${{ github.event.inputs.create_release == 'true' || github.event.inputs.package_installer == 'true' }}
+        shell: pwsh
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.version }}
+          INSTALLER_ARCH: ${{ env.INSTALLER_ARCH }}
+        run: |
+          $iss = Get-Content scripts/Ghost-Downloader-3.iss
+          $iss -replace 'APPLICATION_VERSION', $env:NEW_VERSION -replace 'APPLICATION_ARCHITECTURES', $env:INSTALLER_ARCH | Set-Content scripts/Ghost-Downloader-3.iss
+          uv run --no-sync python scripts/fetch_installer_languages.py
+
+      - name: Build Installer
+        if: ${{ github.event.inputs.create_release == 'true' || github.event.inputs.package_installer == 'true' }}
+        uses: Minionguyjpro/Inno-Setup-Action@v1.2.8
+        with:
+          path: scripts/Ghost-Downloader-3.iss
+
+      - name: Collect outputs
+        shell: pwsh
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.version }}
+          ARCH: ${{ env.ARCHITECTURE }}
+          APP_DIST: ${{ env.APP_DIST }}
+        run: |
+          $zip = "Ghost-Downloader-v$env:NEW_VERSION-Windows-$env:ARCH.zip"
+          Push-Location $env:APP_DIST
+          7z a -tzip -mx=9 -m0=LZMA "$env:GITHUB_WORKSPACE\$zip" *
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code) { exit $code }
+          Write-Output "ZIP_FILE=$zip" >> $env:GITHUB_ENV
+          $unsigned = "dist/Ghost-Downloader-v$env:NEW_VERSION-Windows-Setup.exe"
+          if (Test-Path $unsigned) {
+            $setup = "dist/Ghost-Downloader-v$env:NEW_VERSION-Windows-$env:ARCH-Setup.exe"
+            Move-Item $unsigned $setup
+            Write-Output "SETUP_FILE=$setup" >> $env:GITHUB_ENV
+          }
+
+      - name: Create release
+        if: ${{ github.event.inputs.create_release == 'true' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ github.event.inputs.mark_prerelease }}
+        run: |
+          $notes = "Windows desktop build from $env:GITHUB_REF_NAME $($env:GITHUB_SHA.Substring(0, 7))"
+          gh release view $env:TAG --json tagName *> $null
+          if ($LASTEXITCODE -ne 0) {
+            if ($env:PRERELEASE -eq 'true') {
+              gh release create $env:TAG --target $env:GITHUB_SHA --title $env:TAG --prerelease --notes $notes
+            } else {
+              gh release create $env:TAG --target $env:GITHUB_SHA --title $env:TAG --notes $notes
+            }
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          gh release upload $env:TAG $env:ZIP_FILE --clobber
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($env:SETUP_FILE) {
+            gh release upload $env:TAG $env:SETUP_FILE --clobber
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Upload portable artifact
+        if: ${{ github.event.inputs.create_release == 'false' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ghost-Downloader-v${{ steps.version.outputs.version }}-Windows-${{ env.ARCHITECTURE }}
+          path: ${{ env.ZIP_FILE }}
+          if-no-files-found: error
+
+      - name: Upload installer artifact
+        if: ${{ github.event.inputs.create_release == 'false' && github.event.inputs.package_installer == 'true' && env.SETUP_FILE != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ghost-Downloader-v${{ steps.version.outputs.version }}-Windows-${{ env.ARCHITECTURE }}-Setup
+          path: ${{ env.SETUP_FILE }}
+          if-no-files-found: error
