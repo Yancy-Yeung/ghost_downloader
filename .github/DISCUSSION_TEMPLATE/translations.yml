@@ -1,0 +1,16 @@
+title: "[Language] "
+body:
+- type: markdown
+  attributes:
+    value: |
+      感谢参与翻译！无需在此上传 `.ts`、`messages.json` 等文件，直接提交修改翻译文件的 Pull Request 即可。如果你的语言尚未支持，请填写下方语言名称，我们会尽快开启。
+
+      Thank you for helping translate! There is no need to attach `.ts`, `messages.json`, or other translation files here—just open a pull request that updates the translation files directly. If your language isn't supported yet, let us know the language below and we'll add it soon.
+
+- type: input
+  id: language
+  attributes:
+    label: 语言 / Language
+    description: 例如 Turkish (Türkçe) / e.g. Turkish (Türkçe)
+  validations:
+    required: true
