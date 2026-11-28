@@ -58,4 +58,4 @@ override-dependencies = [
 ]
 
 [tool.uv.sources]
-pyside6-fluent-widgets = { git = "https://github.com/Yancy-Yeung/PyQt-Fluent-Widgets.git", tag = "v1.11.3.2" }
+pyside6-fluent-widgets = { git = "https://github.com/XiaoYouChR/PyQt-Fluent-Widgets.git", tag = "v1.11.3.2" }
