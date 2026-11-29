@@ -2980,11 +2980,6 @@ http://example.com/{mp4,mkv}/video</source>
         <source>立即下载</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <location filename="../../view/windows/main_window.py" line="368"/>
-        <source>请作者喝咖啡</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>MarkdownViewer</name>
@@ -3633,11 +3628,6 @@ http://example.com/{mp4,mkv}/video</source>
     <message>
         <location filename="../../view/dialogs/release_info.py" line="48"/>
         <source>打开发布页</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../view/dialogs/release_info.py" line="50"/>
-        <source>赞助作者</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

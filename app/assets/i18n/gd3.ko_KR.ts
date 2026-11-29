@@ -2999,11 +2999,6 @@ cURL 명령이 여러 개면 첫 번째만 써요
       <source>立即下载</source>
       <translation>지금 다운로드</translation>
     </message>
-    <message>
-      <location filename="../../view/windows/main_window.py" line="368"/>
-      <source>请作者喝咖啡</source>
-      <translation>개발자에게 커피 한 잔 사주기</translation>
-    </message>
   </context>
   <context>
     <name>MarkdownViewer</name>
@@ -3659,11 +3654,6 @@ cURL 명령이 여러 개면 첫 번째만 써요
       <location filename="../../view/dialogs/release_info.py" line="48"/>
       <source>打开发布页</source>
       <translation>릴리스 페이지 열기</translation>
-    </message>
-    <message>
-      <location filename="../../view/dialogs/release_info.py" line="50"/>
-      <source>赞助作者</source>
-      <translation>개발자 후원하기</translation>
     </message>
     <message>
       <location filename="../../view/dialogs/release_info.py" line="53"/>

@@ -2992,11 +2992,6 @@ seleziona "Nessuna emulazione" per inviarli così come sono</translation>
       <source>立即下载</source>
       <translation>Scarica ora</translation>
     </message>
-    <message>
-      <location filename="../../view/windows/main_window.py" line="368"/>
-      <source>请作者喝咖啡</source>
-      <translation>Offri un caffè all'autore</translation>
-    </message>
   </context>
   <context>
     <name>MarkdownViewer</name>
@@ -3652,11 +3647,6 @@ Carattere jolly: *.pcs.baidu.com (corrisponde a tutti i sottodomini)</translatio
       <location filename="../../view/dialogs/release_info.py" line="48"/>
       <source>打开发布页</source>
       <translation>Apri pagina di rilascio</translation>
-    </message>
-    <message>
-      <location filename="../../view/dialogs/release_info.py" line="50"/>
-      <source>赞助作者</source>
-      <translation>Sostieni lo sviluppatore</translation>
     </message>
     <message>
       <location filename="../../view/dialogs/release_info.py" line="53"/>

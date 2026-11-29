@@ -2999,11 +2999,6 @@ Permita apenas se você acabou de clicar em &quot;Emparelhamento automático&quo
       <source>立即下载</source>
       <translation>Baixar agora</translation>
     </message>
-    <message>
-      <location filename="../../view/windows/main_window.py" line="368"/>
-      <source>请作者喝咖啡</source>
-      <translation>Convide o autor para um café</translation>
-    </message>
   </context>
   <context>
     <name>MarkdownViewer</name>
@@ -3659,11 +3654,6 @@ Curinga: *.pcs.baidu.com (corresponde a todos os subdomínios)</translation>
       <location filename="../../view/dialogs/release_info.py" line="48"/>
       <source>打开发布页</source>
       <translation>Abrir página de lançamento</translation>
-    </message>
-    <message>
-      <location filename="../../view/dialogs/release_info.py" line="50"/>
-      <source>赞助作者</source>
-      <translation>Apoiar o autor</translation>
     </message>
     <message>
       <location filename="../../view/dialogs/release_info.py" line="53"/>

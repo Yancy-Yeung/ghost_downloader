@@ -2999,11 +2999,6 @@ Hanya izinkan permintaan ini kalau anda meminta &quot;Auto Pair&quot; dari exten
       <source>立即下载</source>
       <translation>Unduh Sekarang</translation>
     </message>
-    <message>
-      <location filename="../../view/windows/main_window.py" line="368"/>
-      <source>请作者喝咖啡</source>
-      <translation>Traktir Kopi untuk Penulis</translation>
-    </message>
   </context>
   <context>
     <name>MarkdownViewer</name>
@@ -3659,11 +3654,6 @@ Wildcard: *.pcs.baidu.com (cocok untuk semua subdomain)</translation>
       <location filename="../../view/dialogs/release_info.py" line="48"/>
       <source>打开发布页</source>
       <translation>Buka Halaman Rilis</translation>
-    </message>
-    <message>
-      <location filename="../../view/dialogs/release_info.py" line="50"/>
-      <source>赞助作者</source>
-      <translation>Dukung Pengembang</translation>
     </message>
     <message>
       <location filename="../../view/dialogs/release_info.py" line="53"/>

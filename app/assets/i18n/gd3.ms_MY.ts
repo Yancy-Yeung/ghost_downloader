@@ -3000,11 +3000,6 @@ Hanya benarkan permintaan ini jika anda telah meminta &quot;Ganding Automatik&qu
       <source>立即下载</source>
       <translation>Muat Turun Sekarang</translation>
     </message>
-    <message>
-      <location filename="../../view/windows/main_window.py" line="368"/>
-      <source>请作者喝咖啡</source>
-      <translation>Belanja Penulis Kopi</translation>
-    </message>
   </context>
   <context>
     <name>MarkdownViewer</name>
@@ -3660,11 +3655,6 @@ Kad liar: *.pcs.baidu.com (memadankan semua subdomain)</translation>
       <location filename="../../view/dialogs/release_info.py" line="48"/>
       <source>打开发布页</source>
       <translation>Buka Halaman Keluaran</translation>
-    </message>
-    <message>
-      <location filename="../../view/dialogs/release_info.py" line="50"/>
-      <source>赞助作者</source>
-      <translation>Sokong Pembangun</translation>
     </message>
     <message>
       <location filename="../../view/dialogs/release_info.py" line="53"/>

@@ -2999,11 +2999,6 @@ http://example.com/{mp4,mkv}/video</translation>
       <source>立即下载</source>
       <translation>تنزيل الآن</translation>
     </message>
-    <message>
-      <location filename="../../view/windows/main_window.py" line="368"/>
-      <source>请作者喝咖啡</source>
-      <translation>اشترِ للمؤلف فنجان قهوة</translation>
-    </message>
   </context>
   <context>
     <name>MarkdownViewer</name>
@@ -3659,11 +3654,6 @@ http://example.com/{mp4,mkv}/video</translation>
       <location filename="../../view/dialogs/release_info.py" line="48"/>
       <source>打开发布页</source>
       <translation>فتح صفحة الإصدار</translation>
-    </message>
-    <message>
-      <location filename="../../view/dialogs/release_info.py" line="50"/>
-      <source>赞助作者</source>
-      <translation>دعم المؤلف</translation>
     </message>
     <message>
       <location filename="../../view/dialogs/release_info.py" line="53"/>

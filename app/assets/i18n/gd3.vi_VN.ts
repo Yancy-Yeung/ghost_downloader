@@ -2999,11 +2999,6 @@ Chỉ cho phép yêu cầu này nếu bạn vừa bấm &quot;Tự động ghép
       <source>立即下载</source>
       <translation>Tải ngay</translation>
     </message>
-    <message>
-      <location filename="../../view/windows/main_window.py" line="368"/>
-      <source>请作者喝咖啡</source>
-      <translation>Ủng hộ tác giả ly cà phê</translation>
-    </message>
   </context>
   <context>
     <name>MarkdownViewer</name>
@@ -3659,11 +3654,6 @@ Ký tự đại diện: *.pcs.baidu.com (khớp tất cả tên miền phụ)</t
       <location filename="../../view/dialogs/release_info.py" line="48"/>
       <source>打开发布页</source>
       <translation>Mở trang phát hành</translation>
-    </message>
-    <message>
-      <location filename="../../view/dialogs/release_info.py" line="50"/>
-      <source>赞助作者</source>
-      <translation>Ủng hộ tác giả</translation>
     </message>
     <message>
       <location filename="../../view/dialogs/release_info.py" line="53"/>

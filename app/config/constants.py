@@ -6,7 +6,6 @@ DESKTOP_ID = "com.yancy.ghostdownloader"
 DESKTOP_OBJECT_PATH = "/" + DESKTOP_ID.replace(".", "/")
 LATEST_EXTENSION_VERSION = "2.3.4"
 AUTHOR_URL = "https://github.com/Yancy-Yeung"
-DONATE_URL = "https://github.com/sponsors/Yancy-Yeung"
 FEEDBACK_URL = "https://github.com/Yancy-Yeung/ghost_downloader/issues"
 FIREFOX_ADDONS_URL = "https://addons.mozilla.org/firefox/addon/ghost-downloader/"
 EDGE_ADDONS_URL = "https://microsoftedge.microsoft.com/addons/detail/ghost-downloader-browser/odaohmfjjbompdkmfbambadnagplcmce"

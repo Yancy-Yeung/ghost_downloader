@@ -2992,11 +2992,6 @@ sélectionnez « Aucune émulation » pour les envoyer tels quels</translation>
       <source>立即下载</source>
       <translation>Télécharger maintenant</translation>
     </message>
-    <message>
-      <location filename="../../view/windows/main_window.py" line="368"/>
-      <source>请作者喝咖啡</source>
-      <translation>Offrir un café à l'auteur</translation>
-    </message>
   </context>
   <context>
     <name>MarkdownViewer</name>
@@ -3652,11 +3647,6 @@ Joker : *.pcs.baidu.com (correspond à tous les sous-domaines)</translation>
       <location filename="../../view/dialogs/release_info.py" line="48"/>
       <source>打开发布页</source>
       <translation>Ouvrir la page de publication</translation>
-    </message>
-    <message>
-      <location filename="../../view/dialogs/release_info.py" line="50"/>
-      <source>赞助作者</source>
-      <translation>Soutenir le développeur</translation>
     </message>
     <message>
       <location filename="../../view/dialogs/release_info.py" line="53"/>

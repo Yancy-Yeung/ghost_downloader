@@ -18,7 +18,7 @@ from qfluentwidgets.common.style_sheet import updateStyleSheet
 from qfluentwidgets.components.dialog_box.mask_dialog_base import MaskDialogBase
 
 from app.config.cfg import CloseMode, cfg
-from app.config.constants import DONATE_URL, FEEDBACK_URL
+from app.config.constants import FEEDBACK_URL
 from app.config.paths import APP_DATA_DIR
 from app.platform.desktop import raiseWindow, revealInFolder
 from app.services.task_draft import TaskDraft
@@ -365,9 +365,6 @@ class MainWindow(MSFluentWindow):
         detailButton = PushButton(FluentIcon.CHAT, self.tr("查看详情"))
         detailButton.clicked.connect(self._showReleaseDetails)
         infoBar.addWidget(detailButton)
-        sponsorButton = PushButton(FluentIcon.HEART, self.tr("请作者喝咖啡"))
-        sponsorButton.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DONATE_URL)))
-        infoBar.addWidget(sponsorButton)
         infoBar.show()
 
     def showPackUpdateReady(self, label: str) -> None:
