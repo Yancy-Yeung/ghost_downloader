@@ -83,11 +83,22 @@ Install `ghd` from **Settings -> Command Line Tool**.
 | `ghd probe <url>` | Preview a URL without adding a task |
 | `ghd add <url>...` | Add and start tasks |
 | `ghd tasks` | List tasks |
-| `ghd task <taskId>` | Show task details |
-| `ghd pause <taskId>...` | Pause tasks |
-| `ghd start <taskId>...` | Resume tasks |
+| `ghd task <taskId>` | Show task details, including speed and bytes downloaded |
+| `ghd status` | Show queue state, overall progress and speed |
+| `ghd pause <taskId>... \| --all` | Pause tasks |
+| `ghd start <taskId>... \| --all` | Resume tasks |
+| `ghd front <taskId>...` | Move waiting tasks to the front of the queue |
 | `ghd remove <taskId>...` | Remove tasks and delete unfinished files |
+| `ghd redownload <taskId>...` | Discard progress and download again |
+| `ghd relink <taskId> <url>` | Change a task's URL, keeping its progress |
+| `ghd edit <taskId>` | Change a task's folder, files, headers or chunks |
+| `ghd seed <taskId>... [--off]` | Turn torrent seeding on or off |
+| `ghd categories` | List download categories |
 | `ghd wait <taskId>...` | Wait for tasks to finish |
+
+Every command prints one JSON object to stdout and uses exit codes `0` success, `1` failed, `2`
+usage error, so scripts and AI agents can parse the result. Sizes are bytes and speeds are bytes per
+second. `--folder`, local file paths and relative paths resolve against the calling shell's directory.
 
 ```sh
 # see which files the torrent contains
@@ -96,6 +107,8 @@ ghd probe "https://example.com/a.torrent"
 ghd add "https://example.com/a.torrent" --select 0,3 -o ./downloads
 # wait until the download finishes
 ghd wait tsk_0123
+# poll progress; a stalled task shows speed 0
+ghd task tsk_0123
 ```
 
 <!-- ROADMAP -->

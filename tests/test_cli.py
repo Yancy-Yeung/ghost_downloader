@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import pytest
 from PySide6.QtCore import QObject, Signal
 
-from app.cli import Cli
+from app.cli import Cli, isSilent
 from app.config.constants import VERSION
 from app.platform import instance
 from app.platform.instance import Invocation
@@ -41,7 +41,7 @@ def window():
 @pytest.fixture
 def cli(engine, window):
     return Cli(engine.taskService, engine.featureService.parse, engine.coroutineRunner.submit,
-                       window.open, window.activate)
+               window.open, window.activate, engine.speedMeter, engine.categoryService)
 
 
 async def run(cli, *argv, cwd=".") -> tuple[dict, int]:
@@ -164,6 +164,19 @@ def test_run_silent_launch_does_not_activate(cli, window, argv):
     cli.run(Invocation(argv, "."))
 
     assert window.activations == 0 and window.openedUris == []
+
+
+def test_ghd_subcommand_launch_is_silent():
+    assert isSilent(["ghd", "add", "http://test/a.zip"])
+
+
+def test_ghd_marker_only_when_first_token():
+    assert not isSilent(["http://test/ghd.zip"])
+
+
+def test_plain_launch_is_not_silent():
+    assert not isSilent(["http://test/a.zip"])
+    assert not isSilent([])
 
 
 async def test_mistyped_command_reports_usage_without_activating(cli, window):

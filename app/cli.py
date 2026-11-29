@@ -14,11 +14,14 @@ from app.platform.url_scheme import isLaunchUri, isWakeUri
 from app.services.task_service import NameConflictChoice
 
 if TYPE_CHECKING:
+    from app.services.speed_meter import SpeedMeter
     from app.services.task_service import TaskService
 
 OUTPUT_CONTRACT = """\
 stdout is one JSON object: {"result": ...} on success, {"error": {"code", "message"}} on failure.
 Exit codes: 0 success, 1 operation failed (see JSON), 2 usage error.
+
+sizes are bytes and speeds are bytes per second, as numbers; format them yourself if you show them.
 
 examples:
   # show name, size and files before adding
@@ -27,6 +30,8 @@ examples:
   ghd add "https://example.com/a.torrent" --select 0,3 --folder ./downloads
   # block until it finishes; exit 0 only if completed
   ghd wait tsk_0123
+  # poll progress while it runs; a stalled task has speed 0
+  ghd task tsk_0123
 """
 
 
@@ -70,6 +75,13 @@ def buildParser() -> CommandParser:
                      help="comma-separated file indexes from probe, e.g. 0,3,5; only with a single URL "
                           "(default: the files probe marks isSelected)")
     add.add_argument("-H", "--header", action="append", default=[], metavar="'NAME: VALUE'", help=HEADER_HELP)
+    add.add_argument("--user-agent", metavar="UA", help="User-Agent to send with the request")
+    add.add_argument("--client-profile", metavar="PROFILE",
+                     help="browser fingerprint to imitate, e.g. chrome-124; 'auto' follows settings")
+    add.add_argument("--chunks", type=int, metavar="N", help="number of parallel chunks per file")
+    add.add_argument("--category", metavar="ID", help="download category ID from `ghd categories`; "
+                                                      "use '' to leave the task uncategorized")
+    add.add_argument("--no-start", action="store_true", help="add paused instead of starting right away")
     add.add_argument("--conflict", choices=("keep", "overwrite"), default="keep",
                      help="when the name is taken: keep both or overwrite (default: keep)")
 
@@ -82,15 +94,47 @@ def buildParser() -> CommandParser:
 
     commands.add_parser("task", help="show one task with its files").add_argument("taskId", help=TASK_ID_HELP)
 
+    commands.add_parser("status", help="show queue state: running count, overall progress and speed")
+
     pause = commands.add_parser("pause", help="pause tasks")
-    pause.add_argument("taskIds", nargs="+", metavar="taskId", help=TASK_ID_HELP)
+    pause.add_argument("taskIds", nargs="*", metavar="taskId", help=TASK_ID_HELP)
+    pause.add_argument("--all", action="store_true", dest="allTasks", help="pause every running or waiting task")
 
     start = commands.add_parser("start", help="start paused or failed tasks")
-    start.add_argument("taskIds", nargs="+", metavar="taskId", help=TASK_ID_HELP)
+    start.add_argument("taskIds", nargs="*", metavar="taskId", help=TASK_ID_HELP)
+    start.add_argument("--all", action="store_true", dest="allTasks", help="start every paused or failed task")
+
+    front = commands.add_parser("front", help="move waiting tasks to the front of the queue")
+    front.add_argument("taskIds", nargs="+", metavar="taskId", help=TASK_ID_HELP)
 
     remove = commands.add_parser("remove", help="remove tasks; unfinished files are always deleted")
     remove.add_argument("taskIds", nargs="+", metavar="taskId", help=TASK_ID_HELP)
     remove.add_argument("--delete-files", action="store_true", help="also delete completed files")
+
+    again = commands.add_parser("redownload", help="discard progress and download the task from the start")
+    again.add_argument("taskIds", nargs="+", metavar="taskId", help=TASK_ID_HELP)
+
+    relink = commands.add_parser("relink", help="give a task a new URL and keep its progress")
+    relink.add_argument("taskId", help=TASK_ID_HELP)
+    relink.add_argument("url", help="the new URL for the same file")
+    relink.add_argument("-H", "--header", action="append", default=[], metavar="'NAME: VALUE'", help=HEADER_HELP)
+
+    edit = commands.add_parser("edit", help="change a task's folder, files, headers or chunk count")
+    edit.add_argument("taskId", help=TASK_ID_HELP)
+    edit.add_argument("-o", "--folder", help="move the task's files to this output folder")
+    edit.add_argument("--select", metavar="INDEXES", help="comma-separated file indexes to download, e.g. 0,3,5")
+    edit.add_argument("-H", "--header", action="append", default=[], metavar="'NAME: VALUE'",
+                      help="replace the request headers; repeatable")
+    edit.add_argument("--user-agent", metavar="UA", help="User-Agent to send with the request")
+    edit.add_argument("--client-profile", metavar="PROFILE", help="browser fingerprint to imitate")
+    edit.add_argument("--chunks", type=int, metavar="N", help="number of parallel chunks per file")
+    edit.add_argument("--category", metavar="ID", help="download category ID from `ghd categories`")
+
+    commands.add_parser("categories", help="list download categories, for use with add --category")
+
+    seed = commands.add_parser("seed", help="turn seeding on or off for completed torrent tasks")
+    seed.add_argument("taskIds", nargs="+", metavar="taskId", help=TASK_ID_HELP)
+    seed.add_argument("--off", action="store_true", help="stop seeding instead of starting it")
 
     probe = commands.add_parser("probe", help="show name, size and files of a URL without adding a task")
     probe.add_argument("url")
@@ -99,6 +143,8 @@ def buildParser() -> CommandParser:
 
 
 def isSilent(argv: list[str]) -> bool:
+    if argv[:1] == ["ghd"]:
+        return True
     return "--silence" in argv or any(isWakeUri(arg) for arg in argv)
 
 
@@ -110,21 +156,37 @@ def toError(code: str, message: str, exitCode: int = 1) -> Reply:
     return Reply(json.dumps({"error": {"code": code, "message": message}}), exitCode)
 
 
+def toBlockedNotice(blocked: list[tuple[int, int]]) -> str:
+    if not blocked:
+        return ""
+    free, needed = blocked[-1]
+    return (f"Only {free} bytes are free on the output folder and the task needs {needed}. "
+            f"It was added paused.")
+
+
 def toSummary(task: Task) -> dict:
     error = task.lastError if task.status == TaskStatus.FAILED else None
+    progress, speed, receivedBytes = task.currentSnapshot()
     return {
         "taskId": task.taskId,
         "name": task.name,
         "status": task.status.name.lower(),
-        "progress": round(task.currentSnapshot()[0], 1),
+        "progress": round(progress, 1),
+        "speed": speed,
+        "receivedBytes": receivedBytes,
         "fileSize": task.fileSize,
         "outputFolder": str(task.outputFolder),
+        "canPause": task.canPause,
+        "canEdit": task.canEdit,
+        "canSeed": task.canSeed,
+        "isSeeding": task.isSeeding,
         "error": str(error) if error else None,
     }
 
 
 def toFiles(task: Task) -> list[dict]:
-    return [{"index": file.index, "path": file.relativePath, "fileSize": file.size, "isSelected": file.selected}
+    return [{"index": file.index, "path": file.relativePath, "fileSize": file.size,
+             "receivedBytes": file.downloadedBytes, "isCompleted": file.completed, "isSelected": file.selected}
             for file in task.files or []]
 
 
@@ -143,6 +205,13 @@ def toHeaders(lines: list[str]) -> dict[str, str]:
     return headers
 
 
+def parseIndexes(text: str) -> list[int] | None:
+    try:
+        return [int(index) for index in text.split(",") if index.strip() != ""]
+    except ValueError:
+        return None
+
+
 class Cli:
     def __init__(
         self,
@@ -151,15 +220,22 @@ class Cli:
         submit: Callable[..., str],
         open: Callable[[list[str]], object],
         activate: Callable[[], object],
+        speedMeter: "SpeedMeter | None" = None,
+        categoryService=None,
     ) -> None:
         self._taskService = taskService
         self._parse = parse
         self._submit = submit
         self._openUris = open
         self._activate = activate
+        self._speedMeter = speedMeter
+        self._categoryService = categoryService
         self._parser = buildParser()
         self._handlers = {"probe": self._probe, "add": self._add, "tasks": self._tasks, "task": self._task,
-                          "pause": self._pause, "start": self._start, "remove": self._remove, "wait": self._wait}
+                          "status": self._status, "pause": self._pause, "start": self._start, "front": self._front,
+                          "remove": self._remove, "redownload": self._redownload, "relink": self._relink,
+                          "edit": self._edit, "categories": self._categories, "seed": self._seed,
+                          "wait": self._wait}
 
     def run(self, invocation: Invocation) -> None:
         argv, cwd, reply = invocation.argv, invocation.cwd, invocation.reply
@@ -206,42 +282,62 @@ class Cli:
         self._submit(self._parse(options), onParsed, onParseFailed)
 
     def _add(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
-        if len(args.urls) > 1 and (args.name or args.select):
+        if len(args.urls) > 1 and (args.name is not None or args.select is not None):
             reply(toError("usage", "--name and --select take a single URL.", 2))
             return
-        try:
-            selection = [int(index) for index in args.select.split(",")] if args.select else None
-        except ValueError:
-            reply(toError("usage", "--select takes comma-separated file indexes, e.g. 0,3,5.", 2))
+        selection = None
+        if args.select is not None:
+            selection = parseIndexes(args.select)
+            if selection is None:
+                reply(toError("usage", "--select takes comma-separated file indexes, e.g. 0,3,5.", 2))
+                return
+        if args.chunks is not None and args.chunks < 1:
+            reply(toError("usage", "--chunks takes a positive number.", 2))
             return
         folder = Path(cwd, args.folder).resolve() if args.folder else currentOutputFolder()
         choice = NameConflictChoice.OVERWRITE if args.conflict == "overwrite" else NameConflictChoice.KEEP_BOTH
         items: list[dict | None] = [None] * len(args.urls)
+        blocked: list[tuple[int, int]] = []
+
+        def onDiskFull(free: int, needed: int) -> None:
+            blocked.append((free, needed))
+
+        self._taskService.diskSpaceInsufficient.connect(onDiskFull)
 
         def collect(index: int, item: dict) -> None:
             items[index] = {"url": args.urls[index], **item}
             if None in items:
                 return
-            isAllAdded = all("error" not in item for item in items)
-            reply(toResult(items, 0 if isAllAdded else 1))
+            self._taskService.diskSpaceInsufficient.disconnect(onDiskFull)
+            isDone = all("error" not in item and (args.no_start or item.get("status") != "paused")
+                         for item in items)
+            reply(toResult(items, 0 if isDone else 1))
 
         def onParsed(task: Task, index: int) -> None:
             if args.name:
                 task.setName(args.name)
             if selection is not None:
                 task.setSelection(selection)
+            if args.category is not None:
+                task.category = args.category
             try:
-                self._taskService.add(task, choice=choice)
+                self._taskService.add(task, autoStart=not args.no_start, choice=choice)
             except TaskError as e:
                 collect(index, {"error": {"code": "addFailed", "message": str(e)}})
                 return
-            collect(index, {"taskId": task.taskId, "name": task.name})
+            item = {"taskId": task.taskId, "name": task.name, "status": task.status.name.lower(),
+                    "fileSize": task.fileSize, "outputFolder": str(task.outputFolder)}
+            if task.status == TaskStatus.PAUSED and not args.no_start:
+                item["notice"] = toBlockedNotice(blocked)
+            collect(index, item)
 
         def onParseFailed(error: Exception, index: int) -> None:
             collect(index, {"error": {"code": "parseFailed", "message": str(toTaskError(error))}})
 
         for index, url in enumerate(args.urls):
-            options = TaskOptions(url=toUrl(url, cwd), headers=toHeaders(args.header), outputFolder=folder)
+            options = TaskOptions(url=toUrl(url, cwd), headers=toHeaders(args.header), outputFolder=folder,
+                                  clientProfile=args.client_profile or "", userAgent=args.user_agent or "",
+                                  subworkerCount=args.chunks if args.chunks is not None else cfg.preBlockNum.value)
             self._submit(self._parse(options), onParsed, onParseFailed, index)
 
     def _tasks(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
@@ -254,7 +350,33 @@ class Cli:
         if tasks := self._tasksOf([args.taskId], reply):
             reply(toResult({**toSummary(tasks[0]), "files": toFiles(tasks[0])}))
 
+    def _status(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        counts = {status.name.lower(): 0 for status in TaskStatus}
+        for task in self._taskService.tasks:
+            counts[task.status.name.lower()] += 1
+        reply(toResult({
+            "counts": counts,
+            "running": self._taskService.runningCount(),
+            "maxConcurrent": cfg.maxTaskNum.value,
+            "waiting": self._taskService.waitingOrder(),
+            "overallProgress": (round(progress, 1) if (progress := self._taskService.overallProgress()) is not None
+                                else None),
+            "speed": self._speedMeter.currentSpeed if self._speedMeter is not None else 0,
+            "isSpeedLimitEnabled": cfg.isSpeedLimitEnabled.value,
+            "speedLimit": cfg.speedLimitation.value if cfg.isSpeedLimitEnabled.value else None,
+        }))
+
     def _pause(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        if args.allTasks and args.taskIds:
+            reply(toError("usage", "Give task IDs or --all, not both.", 2))
+            return
+        if args.allTasks:
+            self._taskService.pauseAll()
+            reply(toResult([toSummary(task) for task in self._taskService.tasks]))
+            return
+        if not args.taskIds:
+            reply(toError("usage", "Give task IDs or --all.", 2))
+            return
         tasks = self._tasksOf(args.taskIds, reply)
         if tasks is None:
             return
@@ -267,6 +389,16 @@ class Cli:
         reply(toResult([toSummary(task) for task in tasks]))
 
     def _start(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        if args.allTasks and args.taskIds:
+            reply(toError("usage", "Give task IDs or --all, not both.", 2))
+            return
+        if args.allTasks:
+            self._taskService.startAll()
+            reply(toResult([toSummary(task) for task in self._taskService.tasks]))
+            return
+        if not args.taskIds:
+            reply(toError("usage", "Give task IDs or --all.", 2))
+            return
         tasks = self._tasksOf(args.taskIds, reply)
         if tasks is None:
             return
@@ -275,6 +407,16 @@ class Cli:
                 self._taskService.start(task)
         reply(toResult([toSummary(task) for task in tasks]))
 
+    def _front(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        if self._tasksOf(args.taskIds, reply) is None:
+            return
+        waiting = set(self._taskService.waitingOrder())
+        if not (queued := [taskId for taskId in args.taskIds if taskId in waiting]):
+            reply(toError("notQueued", "None of these tasks is waiting. Start them with `ghd start` first."))
+            return
+        self._taskService.moveToFront(queued)
+        reply(toResult(self._taskService.waitingOrder()))
+
     def _remove(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
         tasks = self._tasksOf(args.taskIds, reply)
         if tasks is None:
@@ -282,6 +424,118 @@ class Cli:
         for task in tasks:
             self._taskService.delete(task, shouldDeleteFiles=args.delete_files)
         reply(toResult(args.taskIds))
+
+    def _redownload(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        if self._tasksOf(args.taskIds, reply) is None:
+            return
+        for taskId in args.taskIds:
+            if task := self._taskService.taskById(taskId):
+                self._taskService.redownload(task)
+        reply(toResult(args.taskIds))
+
+    def _relink(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        tasks = self._tasksOf([args.taskId], reply)
+        if tasks is None:
+            return
+        task = tasks[0]
+        if not task.canEdit:
+            reply(toError("cannotRelink", f"Task {task.taskId} does not support changing its URL."))
+            return
+        if task.status == TaskStatus.COMPLETED:
+            reply(toError("cannotRelink", "The task is already completed. Use `ghd redownload` instead."))
+            return
+
+        def onParsed(newTask: Task) -> None:
+            self._applyEdit(task, {}, newTask, None, reply, code="relinkFailed")
+
+        def onParseFailed(error: Exception) -> None:
+            reply(toError("parseFailed", str(toTaskError(error))))
+
+        options = TaskOptions(url=toUrl(args.url, cwd), headers=toHeaders(args.header))
+        self._submit(self._parse(options), onParsed, onParseFailed)
+
+    def _edit(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        tasks = self._tasksOf([args.taskId], reply)
+        if tasks is None:
+            return
+        task = tasks[0]
+        if not task.canEdit:
+            reply(toError("cannotEdit", f"Task {task.taskId} does not support editing."))
+            return
+        if args.chunks is not None and args.chunks < 1:
+            reply(toError("usage", "--chunks takes a positive number.", 2))
+            return
+        options: dict = {}
+        if args.folder:
+            options["outputFolder"] = Path(cwd, args.folder).resolve()
+        if args.header:
+            options["headers"] = toHeaders(args.header)
+        if args.user_agent is not None:
+            options["userAgent"] = args.user_agent
+        if args.client_profile is not None:
+            options["clientProfile"] = args.client_profile
+        if args.chunks is not None:
+            options["subworkerCount"] = args.chunks
+        if args.category is not None:
+            options["category"] = args.category
+        selection = None
+        if args.select is not None:
+            selection = parseIndexes(args.select)
+            if selection is None:
+                reply(toError("usage", "--select takes comma-separated file indexes, e.g. 0,3,5.", 2))
+                return
+        self._applyEdit(task, options, None, selection, reply)
+
+    def _applyEdit(self, task: Task, options: dict, newTask: Task | None, selection: list[int] | None,
+                   reply: Callable[[Reply], None], code: str = "editFailed") -> None:
+        """edit 对未运行的 Task 同步落定（含 editFailed），对运行中的 Task 转入后台重启。
+        这里只回报同步可见的结果；运行中 Task 稍后的移动失败与界面一样经 editFailed 通知，不阻塞本次回复。"""
+        failures: list[TaskError] = []
+
+        def onEditFailed(changed: Task, error: TaskError) -> None:
+            if changed is task:
+                failures.append(error)
+
+        self._taskService.editFailed.connect(onEditFailed)
+        try:
+            if options or newTask is not None:
+                self._taskService.edit(task, options, newTask)
+            if selection is not None:
+                self._taskService.updateSelection(task, set(selection))
+        except TaskError as e:
+            failures.append(e)
+        finally:
+            self._taskService.editFailed.disconnect(onEditFailed)
+        if failures:
+            reply(toError(code, str(failures[-1])))
+        else:
+            reply(toResult({**toSummary(task), "files": toFiles(task)}))
+
+    def _categories(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        if self._categoryService is None:
+            reply(toError("unsupported", "Categories are not available in this build."))
+            return
+        reply(toResult({
+            "isEnabled": cfg.isCategoryEnabled.value,
+            "categories": [{"categoryId": category.categoryId, "name": category.name,
+                            "extensions": category.extensions, "folder": category.folder}
+                           for category in self._categoryService.categories()],
+        }))
+
+    def _seed(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        tasks = self._tasksOf(args.taskIds, reply)
+        if tasks is None:
+            return
+        seedable = [task for task in tasks if task.canSeed]
+        if not seedable:
+            reply(toError("cannotSeed", "None of these tasks can be seeded."))
+            return
+        for task in seedable:
+            if args.off:
+                self._taskService.stopSeeding(task)
+            else:
+                self._taskService.startSeeding(task)
+        reply(toResult([{"taskId": task.taskId, "isSeeding": task.isSeeding} for task in seedable]))
 
     def _wait(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
         tasks = self._tasksOf(args.taskIds, reply)

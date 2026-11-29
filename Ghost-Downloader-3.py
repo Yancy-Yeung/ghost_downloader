@@ -393,7 +393,8 @@ def startApp(application: Application, primaryInstance: PrimaryInstance, isSilen
 
     from app.cli import Cli
     cli = Cli(taskService, featureService.parse, coroutineRunner.submit,
-              open=lambda uris: show().addUrls(uris), activate=show)
+              open=lambda uris: show().addUrls(uris), activate=show,
+              speedMeter=speedMeter, categoryService=engine.categoryService)
     primaryInstance.start(cli.run)
 
 

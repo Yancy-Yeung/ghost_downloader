@@ -8,7 +8,7 @@ Windows 上 PATH 里只放 `{app}\bin`，里面只有一个 C 写的 console 程
 
 - **PATH 污染**：App Dir 里的 libcrypto、libssl、Qt6*.dll 不能进入其他程序的 DLL 搜索路径；Git 以 OpenSSL 冲突为由拒绝了把 App Dir 放进 PATH。
 - **主程序是 GUI 子系统**（`--windows-console-mode=attach`）：shell 不等 GUI 程序退出，也拿不到它的退出码，而退出码是 `ghd` 输出契约的一部分。
-  转发 exe 是 console 程序，shell 等的是它。（尚待 Windows 实测确认）
+  转发 exe 是 console 程序，shell 等的是它。（已在 Windows 实测：冷启动和热实例都拿得到 stdout 的 JSON 与正确退出码）
 
 ## Considered Options
 

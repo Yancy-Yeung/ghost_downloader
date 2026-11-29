@@ -84,11 +84,21 @@ https://github.com/user-attachments/assets/c1e21cdd-4454-4df3-b55a-6bc010709c74
 | `ghd probe <url>` | 预览链接，不添加任务 |
 | `ghd add <url>...` | 添加并开始任务 |
 | `ghd tasks` | 列出任务 |
-| `ghd task <taskId>` | 查看任务详情 |
-| `ghd pause <taskId>...` | 暂停任务 |
-| `ghd start <taskId>...` | 继续任务 |
+| `ghd task <taskId>` | 查看任务详情，含速度与已下载字节 |
+| `ghd status` | 查看队列状态、总进度与速度 |
+| `ghd pause <taskId>... \| --all` | 暂停任务 |
+| `ghd start <taskId>... \| --all` | 继续任务 |
+| `ghd front <taskId>...` | 将排队中的任务提到队首 |
 | `ghd remove <taskId>...` | 移除任务，并删除未完成的文件 |
+| `ghd redownload <taskId>...` | 丢弃进度，从头重新下载 |
+| `ghd relink <taskId> <url>` | 更换链接，保留已有进度 |
+| `ghd edit <taskId>` | 修改存放目录、文件选择、请求头或分片数 |
+| `ghd seed <taskId>... [--off]` | 开关种子做种 |
+| `ghd categories` | 列出下载分类 |
 | `ghd wait <taskId>...` | 等待任务结束 |
+
+每条命令都向 stdout 输出一个 JSON 对象，退出码为 `0` 成功、`1` 失败、`2` 用法错误，脚本和 AI Agent
+可直接解析。大小以字节、速度以每秒字节数表示。`--folder`、本地文件路径和相对路径都以调用方的工作目录为基准。
 
 ```sh
 # 查看种子包含哪些文件
@@ -97,6 +107,8 @@ ghd probe "https://example.com/a.torrent"
 ghd add "https://example.com/a.torrent" --select 0,3 -o ./downloads
 # 等待下载完成
 ghd wait tsk_0123
+# 轮询进度；卡住的任务速度为 0
+ghd task tsk_0123
 ```
 
 <!-- ROADMAP -->
