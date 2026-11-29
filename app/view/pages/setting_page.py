@@ -323,7 +323,7 @@ class SettingPage(QWidget):
 
         self.commandLineToolCard = PushSettingCard(
             "", FluentIcon.COMMAND_PROMPT, self.tr("命令行工具"),
-            self.tr("安装后可在终端中使用 ghd 命令添加和管理任务"),
+            self.tr("安装后可在终端中使用 ghd 命令添加和管理任务；运行 ghd docs 查看完整使用说明"),
         )
         self._refreshCommandLineToolCard()
 

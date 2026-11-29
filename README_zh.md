@@ -96,9 +96,13 @@ https://github.com/user-attachments/assets/c1e21cdd-4454-4df3-b55a-6bc010709c74
 | `ghd seed <taskId>... [--off]` | 开关种子做种 |
 | `ghd categories` | 列出下载分类 |
 | `ghd wait <taskId>...` | 等待任务结束 |
+| `ghd docs` | 打印完整 CLI 使用说明，供脚本与 AI Agent 阅读 |
 
 每条命令都向 stdout 输出一个 JSON 对象，退出码为 `0` 成功、`1` 失败、`2` 用法错误，脚本和 AI Agent
 可直接解析。大小以字节、速度以每秒字节数表示。`--folder`、本地文件路径和相对路径都以调用方的工作目录为基准。
+
+供 AI Agent 使用时，让它先读完整说明：`ghd docs` 直接打印，同样的 markdown 随 `ghd` 安装在
+`bin/docs/ghd.zh.md`；`ghd docs --json` 返回机器可读的命令清单。
 
 ```sh
 # 查看种子包含哪些文件

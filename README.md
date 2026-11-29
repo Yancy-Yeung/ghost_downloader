@@ -95,10 +95,15 @@ Install `ghd` from **Settings -> Command Line Tool**.
 | `ghd seed <taskId>... [--off]` | Turn torrent seeding on or off |
 | `ghd categories` | List download categories |
 | `ghd wait <taskId>...` | Wait for tasks to finish |
+| `ghd docs` | Print the complete CLI guide for scripts and AI agents |
 
 Every command prints one JSON object to stdout and uses exit codes `0` success, `1` failed, `2`
 usage error, so scripts and AI agents can parse the result. Sizes are bytes and speeds are bytes per
 second. `--folder`, local file paths and relative paths resolve against the calling shell's directory.
+
+Running an AI agent? Have it read the full guide before using the tool: `ghd docs` prints it, and the same
+markdown is installed next to the `ghd` binary at `bin/docs/ghd.en.md` (`ghd docs --json` returns a
+machine-readable command manifest).
 
 ```sh
 # see which files the torrent contains

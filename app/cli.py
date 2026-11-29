@@ -23,6 +23,8 @@ Exit codes: 0 success, 1 operation failed (see JSON), 2 usage error.
 
 sizes are bytes and speeds are bytes per second, as numbers; format them yourself if you show them.
 
+for the complete guide (every option, output schema, error codes and recipes) run `ghd docs`.
+
 examples:
   # show name, size and files before adding
   ghd probe "https://example.com/a.torrent"
@@ -37,6 +39,8 @@ examples:
 
 HEADER_HELP = "request header, e.g. 'Referer: https://example.com/'; repeatable"
 TASK_ID_HELP = "task ID from `ghd add` or `ghd tasks`"
+GUIDE_FILES = ("ghd.en.md", "ghd.zh.md")
+REPO_DOCS_DIR = Path(__file__).resolve().parent.parent / "docs" / "cli"
 
 
 class UsageError(Exception):
@@ -57,7 +61,7 @@ class CommandParser(ArgumentParser):
         raise TextRequested(message)
 
     def error(self, message: str):
-        raise UsageError(f"{message}. Run `{self.prog} --help` for details.")
+        raise UsageError(f"{message}. Run `ghd --help` for the command list or `ghd docs` for the full guide.")
 
 
 def buildParser() -> CommandParser:
@@ -66,6 +70,10 @@ def buildParser() -> CommandParser:
                            epilog=OUTPUT_CONTRACT, formatter_class=RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"ghd (Ghost Downloader) {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+
+    docs = commands.add_parser("docs", help="print the complete CLI guide for scripts and AI agents")
+    docs.add_argument("--json", action="store_true", dest="asJson",
+                      help="print the guide as a JSON manifest instead of markdown")
 
     add = commands.add_parser("add", help="add tasks and start them; prints task IDs")
     add.add_argument("urls", nargs="+", metavar="url", help="URL, magnet/ed2k link, or local file such as a .torrent")
@@ -212,6 +220,48 @@ def parseIndexes(text: str) -> list[int] | None:
         return None
 
 
+def guideFolder() -> Path | None:
+    from app.config.paths import EXECUTABLE_DIR
+
+    for folder in (EXECUTABLE_DIR / "bin" / "docs", REPO_DOCS_DIR):
+        if folder.is_dir():
+            return folder
+    return None
+
+
+def loadGuide() -> str | None:
+    folder = guideFolder()
+    if folder is None:
+        return None
+    for name in GUIDE_FILES:
+        if (path := folder / name).is_file():
+            return path.read_text(encoding="utf-8")
+    return None
+
+
+def buildManifest() -> dict:
+    parser = buildParser()
+    commands = {}
+    for action in parser._subparsers._group_actions:
+        for name, subparser in action.choices.items():
+            options = []
+            for option in subparser._actions:
+                if option.dest in ("help", "command"):
+                    continue
+                flags = option.option_strings or [option.metavar or option.dest]
+                options.append({"flags": flags, "metavar": option.metavar, "required": option.required,
+                                "help": option.help, "default": option.default})
+            commands[name] = {"help": subparser.description or "", "usage": subparser.format_usage().strip(),
+                              "options": options}
+    return {
+        "prog": "ghd",
+        "version": VERSION,
+        "description": parser.description,
+        "contract": OUTPUT_CONTRACT,
+        "commands": commands,
+    }
+
+
 class Cli:
     def __init__(
         self,
@@ -231,7 +281,8 @@ class Cli:
         self._speedMeter = speedMeter
         self._categoryService = categoryService
         self._parser = buildParser()
-        self._handlers = {"probe": self._probe, "add": self._add, "tasks": self._tasks, "task": self._task,
+        self._handlers = {"docs": self._docs, "probe": self._probe, "add": self._add, "tasks": self._tasks,
+                          "task": self._task,
                           "status": self._status, "pause": self._pause, "start": self._start, "front": self._front,
                           "remove": self._remove, "redownload": self._redownload, "relink": self._relink,
                           "edit": self._edit, "categories": self._categories, "seed": self._seed,
@@ -262,6 +313,16 @@ class Cli:
             self._openUris(uris)
         elif not isSilent(argv):
             self._activate()
+
+    def _docs(self, args: Namespace, cwd: str, reply: Callable[[Reply], None]) -> None:
+        if args.asJson:
+            reply(toResult(buildManifest()))
+            return
+        guide = loadGuide()
+        if guide is None:
+            reply(toError("guideMissing", "The markdown guide is not bundled with this build. Run `ghd docs --json`."))
+            return
+        reply(Reply(guide, 0))
 
     def _tasksOf(self, taskIds: list[str], reply: Callable[[Reply], None]) -> list[Task] | None:
         tasks = [self._taskService.taskById(taskId) for taskId in taskIds]

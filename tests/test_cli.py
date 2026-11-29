@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import pytest
 from PySide6.QtCore import QObject, Signal
 
-from app.cli import Cli, isSilent
+from app.cli import Cli, GUIDE_FILES, REPO_DOCS_DIR, buildParser, isSilent
 from app.config.constants import VERSION
 from app.platform import instance
 from app.platform.instance import Invocation
@@ -108,6 +108,68 @@ def test_help_lists_commands(cli):
     assert reply.exitCode == 0
     assert "add" in reply.output and "wait" in reply.output
     assert not reply.output.endswith("\n")
+
+
+def test_help_mentions_docs(cli):
+    replies = []
+
+    cli.run(Invocation(["ghd", "--help"], ".", replies.append))
+
+    [reply] = replies
+    assert "docs" in reply.output
+
+
+def test_docs_prints_markdown_guide(cli):
+    replies = []
+
+    cli.run(Invocation(["ghd", "docs"], ".", replies.append))
+
+    [reply] = replies
+    assert reply.exitCode == 0
+    assert "ghd" in reply.output
+
+
+def test_docs_reports_guideMissing_when_not_bundled(cli, monkeypatch):
+    from app import cli as cliModule
+    monkeypatch.setattr(cliModule, "loadGuide", lambda: None)
+    replies = []
+
+    cli.run(Invocation(["ghd", "docs"], ".", replies.append))
+
+    [reply] = replies
+    assert reply.exitCode == 1
+    assert json.loads(reply.output)["error"]["code"] == "guideMissing"
+
+
+def test_docs_json_lists_every_command(cli):
+    replies = []
+
+    cli.run(Invocation(["ghd", "docs", "--json"], ".", replies.append))
+
+    [reply] = replies
+    assert reply.exitCode == 0
+    manifest = json.loads(reply.output)["result"]
+    commands = buildParser()._subparsers._group_actions[0].choices  # noqa: SLF001
+    assert set(manifest["commands"]) == set(commands)
+    assert manifest["commands"]["add"]["options"]
+
+
+def test_every_command_documented_in_guides():
+    commands = buildParser()._subparsers._group_actions[0].choices  # noqa: SLF001
+    for name in GUIDE_FILES:
+        text = (REPO_DOCS_DIR / name).read_text(encoding="utf-8")
+        for command in commands:
+            assert f"`ghd {command}" in text, f"{command} missing from {name}"
+
+
+def test_usage_error_points_at_docs(cli):
+    replies = []
+
+    cli.run(Invocation(["ghd", "ad", "http://test/a.zip"], ".", replies.append))
+
+    [reply] = replies
+    assert reply.exitCode == 2
+    assert "docs" in json.loads(reply.output)["error"]["message"]
 
 
 def test_without_command_replies_help(cli):

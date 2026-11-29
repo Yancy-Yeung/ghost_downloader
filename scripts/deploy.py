@@ -21,6 +21,8 @@ MACOS_DOCUMENT_TYPES = [
 
 EXCLUDED_PACKS = {"jack_yao"}
 
+CLI_GUIDE_FILES = ("ghd.en.md", "ghd.zh.md")
+
 PLATFORM_INCLUDE_PACKAGES = {
     "win32": ["winrt"],
 }
@@ -289,6 +291,22 @@ def copyPacks() -> None:
     print(f"Copied feature packs to {targetRoot}: {[p.name for p in packs]}")
 
 
+def copyCliGuides() -> None:
+    if sys.platform == "darwin":
+        targetRoot = Path("dist") / "Ghost-Downloader-3.app" / "Contents" / "MacOS" / "bin" / "docs"
+    else:
+        targetRoot = Path("dist") / "Ghost-Downloader-3.dist" / "bin" / "docs"
+    if not targetRoot.parent.parent.exists():
+        raise FileNotFoundError(f"dist directory does not exist: {targetRoot.parent.parent}")
+
+    sourceRoot = REPO / "docs" / "cli"
+    targetRoot.mkdir(parents=True, exist_ok=True)
+    for name in CLI_GUIDE_FILES:
+        shutil.copyfile(sourceRoot / name, targetRoot / name)
+
+    print(f"Copied CLI guides to {targetRoot}: {list(CLI_GUIDE_FILES)}")
+
+
 def patchInfoPlist() -> None:
     appBundle = Path("dist") / "Ghost-Downloader-3.app"
     plistPath = appBundle / "Contents" / "Info.plist"
@@ -336,6 +354,7 @@ def main() -> int:
         return result.returncode
 
     copyPacks()
+    copyCliGuides()
 
     if sys.platform == "darwin":
         patchInfoPlist()
