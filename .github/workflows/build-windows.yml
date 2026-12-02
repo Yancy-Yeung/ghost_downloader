@@ -117,6 +117,10 @@ jobs:
           Expand-Archive hdiffpatch.zip -DestinationPath hdiffpatch
           Copy-Item hdiffpatch/windows64/hpatchz.exe ${{ env.APP_DIST }}/
 
+      - name: Include README
+        shell: pwsh
+        run: Copy-Item README.md ${{ env.APP_DIST }}/README.md
+
       - name: Prepare Inno Setup script
         if: ${{ github.event.inputs.create_release == 'true' || github.event.inputs.package_installer == 'true' }}
         shell: pwsh

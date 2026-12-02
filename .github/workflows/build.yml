@@ -271,6 +271,10 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: 'dist/Ghost-Downloader-3.dist'
 
+      - name: Include README
+        shell: pwsh
+        run: Copy-Item README.md dist/Ghost-Downloader-3.dist/README.md
+
       - name: Download Inno Setup Translation Files
         if: ${{ github.event.inputs.create_release == 'true' || github.event.inputs.package_installer == 'true' }}
         run: uv run --no-sync python scripts/fetch_installer_languages.py
